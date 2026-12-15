@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-mkd
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.mkdmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-mkd")
+  (:iri-base "https://itonami.cloud/ns/mkd-market-entry-compliance#")
+
+  (class :mkd-market-entry-compliance/EconomicOperator
+    (:extends [:kotoba/Resource])
+    (:implements [:mkd-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :mkd-market-entry-compliance/entityId)
+    (:required [:mkd-market-entry-compliance/entityId :mkd-market-entry-compliance/embcNumber :mkd-market-entry-compliance/legalName :mkd-market-entry-compliance/registrationDate :mkd-market-entry-compliance/entityForm :mkd-market-entry-compliance/isActive])
+    (:invariant "No filing may transition to submitted state unless the Market-Entry Compliance Governor check is clean and a human operator has approved.")
+    (:meaning "Lifecycle state machine governing the progression from registration through filing to active participation"))
+
+  (class :mkd-market-entry-compliance/TaxIdentity
+    (:extends [:kotoba/Resource])
+    (:implements [:mkd-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :mkd-market-entry-compliance/taxIdRecordId)
+    (:required [:mkd-market-entry-compliance/taxIdRecordId :mkd-market-entry-compliance/edbNumber :mkd-market-entry-compliance/linkedEntityId :mkd-market-entry-compliance/vatStatus :mkd-market-entry-compliance/registrationDate :mkd-market-entry-compliance/isTaxActive :mkd-market-entry-compliance/entityId])
+    (:invariant "An EconomicOperator must have exactly one active TaxIdentity; the ЕДБ number must never be used as the ЕМБС registration number.")
+    (:meaning "Enforces the separation between Central Registry (ЕМБС) and Public Revenue Office (ЕДБ) identities"))
+
+  (class :mkd-market-entry-compliance/ProcurementEligibility
+    (:extends [:kotoba/Resource])
+    (:implements [:mkd-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :mkd-market-entry-compliance/eligibilityId)
+    (:required [:mkd-market-entry-compliance/eligibilityId :mkd-market-entry-compliance/linkedEntityId :mkd-market-entry-compliance/zjnArticle88Status :mkd-market-entry-compliance/exclusionReason :mkd-market-entry-compliance/assessmentDate :mkd-market-entry-compliance/isEligible :mkd-market-entry-compliance/entityId])
+    (:invariant "Neither :filing/draft nor :filing/submit may auto-commit at any rollout phase; both always require human market-entry operator approval.")
+    (:meaning "Human-in-the-loop approval gate that blocks automated actuation"))
+
+  (class :mkd-market-entry-compliance/FilingRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:mkd-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :mkd-market-entry-compliance/filingId)
+    (:required [:mkd-market-entry-compliance/filingId :mkd-market-entry-compliance/linkedEntityId :mkd-market-entry-compliance/filingType :mkd-market-entry-compliance/status :mkd-market-entry-compliance/submissionDate :mkd-market-entry-compliance/requiresApproval :mkd-market-entry-compliance/entityId])
+    (:invariant "An operator flagged as excluded under Article 88(2)(a) must have isEligible set to false and cannot proceed to filing submission.")
+    (:meaning "Automated eligibility filter implementing ЗЈН Article 88(2)(a) exclusion logic"))
+
+  (class :mkd-market-entry-compliance/ComplianceGovernorCheck
+    (:extends [:kotoba/Resource])
+    (:implements [:mkd-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :mkd-market-entry-compliance/governorCheckId)
+    (:required [:mkd-market-entry-compliance/governorCheckId :mkd-market-entry-compliance/linkedEntityId :mkd-market-entry-compliance/overallStatus :mkd-market-entry-compliance/checkTimestamp :mkd-market-entry-compliance/blockingIssuesCount :mkd-market-entry-compliance/isGovernorClean :mkd-market-entry-compliance/entityId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "Automated governor check evaluating compliance state across registration, tax, and procurement dimensions."))
+
+  (class :mkd-market-entry-compliance/StatutoryObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:mkd-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :mkd-market-entry-compliance/obligationId)
+    (:required [:mkd-market-entry-compliance/obligationId :mkd-market-entry-compliance/statuteReference :mkd-market-entry-compliance/obligationType :mkd-market-entry-compliance/deadline :mkd-market-entry-compliance/linkedEntityId :mkd-market-entry-compliance/isFulfilled :mkd-market-entry-compliance/entityId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A legal obligation derived from Macedonian statutes (Закон за работните односи, Закон за данокот на добивка, etc.)."))
+
+  (relation :mkd-market-entry-compliance/hasTaxIdentity
+    (:from :mkd-market-entry-compliance/EconomicOperator)
+    (:to :mkd-market-entry-compliance/TaxIdentity)
+    (:foreign-key :mkd-market-entry-compliance/entityId))
+
+  (relation :mkd-market-entry-compliance/hasProcurementEligibility
+    (:from :mkd-market-entry-compliance/EconomicOperator)
+    (:to :mkd-market-entry-compliance/ProcurementEligibility)
+    (:foreign-key :mkd-market-entry-compliance/entityId))
+
+  (relation :mkd-market-entry-compliance/hasFilingRecord
+    (:from :mkd-market-entry-compliance/EconomicOperator)
+    (:to :mkd-market-entry-compliance/FilingRecord)
+    (:foreign-key :mkd-market-entry-compliance/entityId))
+
+  (relation :mkd-market-entry-compliance/hasGovernorCheck
+    (:from :mkd-market-entry-compliance/EconomicOperator)
+    (:to :mkd-market-entry-compliance/ComplianceGovernorCheck)
+    (:foreign-key :mkd-market-entry-compliance/entityId))
+
+  (relation :mkd-market-entry-compliance/hasStatutoryObligation
+    (:from :mkd-market-entry-compliance/EconomicOperator)
+    (:to :mkd-market-entry-compliance/StatutoryObligation)
+    (:foreign-key :mkd-market-entry-compliance/entityId))
+
+  (action :mkd-market-entry-compliance/register-economic-operator
+    (:target :mkd-market-entry-compliance/EconomicOperator)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new economic operator record from Central Registry (ЕМБС) data."))
+
+  (action :mkd-market-entry-compliance/submit-escj-filing
+    (:target :mkd-market-entry-compliance/FilingRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Submit a prepared filing to the e-nabavki.gov.mk portal; always routes to human approval."))
+
+  (action :mkd-market-entry-compliance/run-compliance-governor
+    (:target :mkd-market-entry-compliance/ComplianceGovernorCheck)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Execute the Market-Entry Compliance Governor across all linked records for an operator."))
+
+  (action :mkd-market-entry-compliance/assess-procurement-eligibility
+    (:target :mkd-market-entry-compliance/ProcurementEligibility)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Evaluate an operator against ЗЈН Article 88(2)(a) exclusion criteria."))
+
+  (action :mkd-market-entry-compliance/fulfill-statutory-obligation
+    (:target :mkd-market-entry-compliance/StatutoryObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a statutory obligation as fulfilled and record the completion timestamp."))
+
+)
